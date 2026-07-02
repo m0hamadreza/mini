@@ -1,0 +1,110 @@
+{
+  "id": "mini",
+  "name": "mini",
+  "metaData": {
+    "name": "mini",
+    "type": "app",
+    "buildInfo": {
+      "buildVersion": "1.0.0",
+      "buildName": "mini",
+      "hash": "bb142b081d20b4332889290537daff9553d8b2d839ebc17addec2a1edc9d3313"
+    },
+    "remoteEntry": {
+      "name": "remoteEntry.bundle",
+      "path": "",
+      "type": "global"
+    },
+    "types": {
+      "path": "",
+      "name": "",
+      "api": "@mf-types.d.ts",
+      "zip": "@mf-types.zip"
+    },
+    "globalName": "mini",
+    "pluginVersion": "",
+    "publicPath": "auto"
+  },
+  "exposes": [
+    {
+      "id": "mini:app",
+      "name": "app",
+      "path": "./app",
+      "assets": {
+        "js": {
+          "sync": [
+            "./App.tsx"
+          ],
+          "async": []
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      },
+      "hash": "4797eb7d57174141658438814830a144a41ea9fca46e46a9a4d76cf42bd0e678"
+    }
+  ],
+  "remotes": [],
+  "shared": [
+    {
+      "id": "react",
+      "name": "react",
+      "version": "19.2.3",
+      "requiredVersion": "19.2.3",
+      "singleton": true,
+      "hash": "",
+      "assets": {
+        "js": {
+          "sync": [
+            "remoteEntry.bundle"
+          ],
+          "async": []
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      }
+    },
+    {
+      "id": "react-native",
+      "name": "react-native",
+      "version": "0.86.0",
+      "requiredVersion": "0.86.0",
+      "singleton": true,
+      "hash": "",
+      "assets": {
+        "js": {
+          "sync": [
+            "remoteEntry.bundle"
+          ],
+          "async": []
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      }
+    },
+    {
+      "id": "react-native/Libraries/Network/RCTNetworking",
+      "name": "react-native/Libraries/Network/RCTNetworking",
+      "version": "0.86.0",
+      "requiredVersion": "0.86.0",
+      "singleton": true,
+      "hash": "",
+      "assets": {
+        "js": {
+          "sync": [
+            "remoteEntry.bundle"
+          ],
+          "async": []
+        },
+        "css": {
+          "sync": [],
+          "async": []
+        }
+      }
+    }
+  ]
+}

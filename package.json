@@ -7,12 +7,17 @@
     "ios": "react-native run-ios",
     "lint": "eslint .",
     "start": "react-native start",
+    "start:remote": "MF_REMOTE=1 react-native start --port 8082",
+    "bundle:ios": "MF_REMOTE=1 react-native bundle-mf-remote --platform ios --dev false",
+    "bundle:android": "MF_REMOTE=1 react-native bundle-mf-remote --platform android --dev false",
     "test": "jest"
   },
   "dependencies": {
+    "@module-federation/metro": "^2.6.0",
+    "@module-federation/metro-plugin-rnc-cli": "^2.6.0",
+    "@react-native/new-app-screen": "0.86.0",
     "react": "19.2.3",
     "react-native": "0.86.0",
-    "@react-native/new-app-screen": "0.86.0",
     "react-native-safe-area-context": "^5.5.2"
   },
   "devDependencies": {
