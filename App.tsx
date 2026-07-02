@@ -28,7 +28,7 @@ function AppContent() {
 
   return (
     <View style={styles.container}>
-     <Text>Mini wooooooow </Text>
+     <Text>Mini </Text>
     </View>
   );
 }

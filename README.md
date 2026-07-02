@@ -1,97 +1,152 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# Mini App — Module Federation Remote
 
-# Getting Started
+A React Native **remote** ("mini app") that exposes modules to be consumed by a
+host at runtime via [Module Federation](https://module-federation.io/) (Metro
+implementation:
+[`@module-federation/metro`](https://www.npmjs.com/package/@module-federation/metro)).
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+This app can run in **two modes**:
 
-## Step 1: Start Metro
+- **Remote mode** — it exposes its `App` component as `./app`; the
+  [`host`](../host) app loads it over HTTP. It borrows `react` / `react-native`
+  from the host instead of bundling its own.
+- **Standalone mode** — it runs as its own full app (its own entry point,
+  initializes React Native normally). Useful for developing `mini` in isolation.
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+The mode is chosen by the `MF_REMOTE` environment variable (see below).
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+- **Role:** Remote (provider)
+- **Exposes:** `./app` → [`App.tsx`](App.tsx)
+- **React Native:** 0.86.0 · **React:** 19.2.3 · **Node:** ≥ 22.11.0
 
-```sh
-# Using npm
-npm start
+---
 
-# OR using Yarn
-yarn start
+## How the two modes work
+
+[`metro.config.js`](metro.config.js) toggles behavior on `process.env.MF_REMOTE`:
+
+```js
+const asRemote = !!process.env.MF_REMOTE;
+// ...
+...(asRemote && {
+  exposes: { './app': './App.tsx' },   // only present when MF_REMOTE is set
+}),
 ```
 
-## Step 2: Build and run your app
+| | `MF_REMOTE=1` (remote) | unset (standalone) |
+|---|---|---|
+| `exposes` present? | ✅ yes (`./app`) | ❌ no |
+| Plugin classifies as | remote (`isRemote`) | host (`isHost`) |
+| `InitializeCore` runs? | ❌ skipped (host already did it) | ✅ yes (needed to boot on its own) |
+| Used for | being consumed by `host` | running `mini` by itself |
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
+> The plugin decides host vs. remote by `isHost = !exposes`. That's why the
+> `exposes` key must be **absent** (not just empty) in standalone mode. This is
+> documented inline in [`metro.config.js`](metro.config.js).
 
-### Android
+[`index.js`](index.js) registers the app with
+`withAsyncStartup(() => require('./App'))` so the federation runtime initializes
+before rendering.
 
-```sh
-# Using npm
-npm run android
+---
 
-# OR using Yarn
-yarn android
+## Prerequisites
+
+- Node ≥ 22.11.0
+- Android Studio / Xcode set up per the
+  [RN environment guide](https://reactnative.dev/docs/set-up-your-environment)
+- Dependencies installed: `npm install` (and `bundle install && cd ios && pod install` for iOS)
+
+---
+
+## Development
+
+### Run as a remote for the host (live dev server)
+
+```bash
+npm run start:remote      # MF_REMOTE=1 react-native start --port 8082
 ```
 
-### iOS
+This serves the remote's manifest at `http://<host>:8082/mf-manifest.json`, which
+is what the [`host`](../host) app's `remotes` config points at. Start the host
+separately (`cd ../host && npm start && npm run android`).
 
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
+### Run standalone (develop mini by itself)
 
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
-
-```sh
-bundle install
+```bash
+npm start                 # standalone Metro (no MF_REMOTE)
+npm run android           # build + launch on Android
+npm run ios               # build + launch on iOS
 ```
 
-Then, and every time you update your native dependencies, run:
+---
 
-```sh
-bundle exec pod install
+## Bundling (offline / static remote)
+
+Produces the static remote artifacts to host on a server/CDN. The
+`bundle-mf-remote` command comes from `@module-federation/metro-plugin-rnc-cli`.
+
+```bash
+npm run bundle:ios        # → dist/ios/
+npm run bundle:android    # → dist/android/
 ```
 
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
+Each script sets `MF_REMOTE=1` (so `exposes` is included) and `--dev false`
+(production/minified — **required** for a statically-served remote; a dev bundle
+crashes the host with `property is not writable`).
 
-```sh
-# Using npm
-npm run ios
+Output of `dist/<platform>/`:
 
-# OR using Yarn
-yarn ios
+| File | Purpose |
+|------|---------|
+| `mf-manifest.json` | Metadata the host fetches: lists exposed modules + shared deps. Should show `"exposes": [{ "name": "app", ... }]`. |
+| `remoteEntry.bundle` | The actual JS container the host evaluates. |
+| `remoteEntry.bundle.map` | Source map. |
+| `@mf-types.*` | Generated TypeScript types for the exposed modules (`dts: true`). |
+
+> Unlike `bundle-mf-host`, `bundle-mf-remote` defaults its `--output` directory,
+> so no explicit output path is needed.
+
+### Serve the bundle for the host to consume
+
+```bash
+npx serve dist/android -l 8082
 ```
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+For production, upload `dist/<platform>/` to an **HTTPS** server/CDN and point
+the host's `remotes` URL there — this lets you update `mini` without rebuilding
+the host app.
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+---
 
-## Step 3: Modify your app
+## npm scripts
 
-Now that you have successfully run the app, let's make changes!
+| Script | Description |
+|--------|-------------|
+| `npm start` | Standalone Metro dev server |
+| `npm run start:remote` | Remote-mode Metro dev server on port 8082 (`MF_REMOTE=1`) |
+| `npm run android` | Build & launch standalone on Android |
+| `npm run ios` | Build & launch standalone on iOS |
+| `npm run bundle:ios` | Static production remote bundle for iOS |
+| `npm run bundle:android` | Static production remote bundle for Android |
+| `npm run lint` | ESLint |
+| `npm test` | Jest |
 
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
+---
 
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
+## Troubleshooting
 
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
+| Symptom | Cause / fix |
+|---------|-------------|
+| Manifest shows `"exposes": []` | Bundled without `MF_REMOTE=1`. Use the `bundle:*` scripts here (they set it). |
+| Host errors with `property is not writable` | The remote was built in **dev** mode. Rebuild with `--dev false` (the `bundle:*` scripts do this). |
+| Host can't reach the remote | Ensure the dev server / `npx serve` is running on `8082` and the host's `remotes` URL uses a device-reachable address (LAN IP, not `localhost`). |
+| Platform mismatch crash at runtime | Host and remote must use the **same platform** bundle. Build `mini` for the platform the host runs on (`bundle:ios` vs `bundle:android`). |
 
-## Congratulations! :tada:
+---
 
-You've successfully run and modified your React Native App. :partying_face:
+## Learn more
 
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+- [Module Federation docs](https://module-federation.io/)
+- [`@module-federation/metro`](https://www.npmjs.com/package/@module-federation/metro)
+- [React Native docs](https://reactnative.dev)
